@@ -751,7 +751,6 @@
     overflow: hidden;
     box-shadow: 0 4px 16px rgba(0,0,0,0.08);
     transition: all 0.3s ease;
-    cursor: pointer;
     text-decoration: none;
     display: flex;
     flex-direction: column;
@@ -3563,7 +3562,52 @@ const pageOverlayMeta = {
   '/privacy':      { title: 'プライバシーポリシー',               key: 'privacy'                        },
   '/events-list':  { title: '大会一覧',                           customRender: renderEventsListOverlay },
   '/procedures':   { title: '各種手続き・様式',                   customRender: renderProceduresOverlay },
+  '/news':         { title: 'お知らせ一覧',                       customRender: renderNewsListOverlay   },
 };
+
+// パスから開く画面を決める。お知らせ本文（/news/番号）のように番号付きのものもここで扱う。
+// サイトはこのページ1枚だけで、/clubs などの住所に実際のファイルは無い。
+// 対応していないパスは null（リンク先へそのまま進ませない／404.html からはトップを出す）。
+function resolveOverlayMeta(path) {
+  if (pageOverlayMeta[path]) return pageOverlayMeta[path];
+  const m = String(path || '').match(/^\/news\/(\d+)$/);
+  if (m) return { title: 'お知らせ', customRender: () => renderNewsDetailOverlay(Number(m[1])) };
+  return null;
+}
+
+function renderNewsListOverlay() {
+  if (!newsData.length) return '<p class="news-empty">現在のお知らせはありません。</p>';
+  return newsData.map(n => {
+    const cat = categoryMap[n.category] || categoryMap.other;
+    return `<a href="/news/${n.id}" class="news-item visible">
+      <div class="news-meta">
+        <span class="news-date">${formatDateShort(n.date)}</span>
+        <span class="badge ${cat.cls}">${cat.label}</span>
+        ${n.important ? '<span class="badge badge-important"><span data-lucide="bell" style="width:11px;height:11px"></span>重要</span>' : ''}
+      </div>
+      <span class="news-title">${escapeHtml(n.title)}</span>
+      <span class="news-arrow"><span data-lucide="chevron-right" style="width:16px;height:16px"></span></span>
+    </a>`;
+  }).join('');
+}
+
+function renderNewsDetailOverlay(id) {
+  const n = newsData.find(x => x.id === id);
+  if (!n) return '<p class="news-empty">このお知らせは見つかりませんでした。掲載が終わった可能性があります。</p>'
+    + '<p style="text-align:center"><a href="/news">お知らせ一覧を見る</a></p>';
+  const cat = categoryMap[n.category] || categoryMap.other;
+  // 本文中のURLとメールアドレスだけリンクにする（それ以外はそのまま文字として出す）
+  const body = nl2br(n.body || '').replace(/(https?:\/\/[^\s<]+)|([\w.+-]+@[\w-]+\.[\w.-]+)/g, (all, url) =>
+    url ? `<a href="${url}" target="_blank" rel="noopener">${url}</a>` : `<a href="mailto:${all}">${all}</a>`);
+  return `<div class="news-meta" style="margin-bottom:0.75rem">
+      <span class="news-date">${formatDateShort(n.date)}</span>
+      <span class="badge ${cat.cls}">${cat.label}</span>
+      ${n.important ? '<span class="badge badge-important"><span data-lucide="bell" style="width:11px;height:11px"></span>重要</span>' : ''}
+    </div>
+    <h3>${escapeHtml(n.title)}</h3>
+    <p>${body || '（本文はありません）'}</p>
+    <p style="margin-top:2rem;text-align:center"><a href="/news">お知らせ一覧に戻る</a></p>`;
+}
 
 function nl2br(str) {
   return escapeHtml(str).replace(/\n/g, '<br>');
@@ -3607,9 +3651,12 @@ function renderMarkdown(text) {
   return html;
 }
 
+let currentOverlayPath = null;
+
 function openPageOverlay(path) {
-  const meta = pageOverlayMeta[path];
+  const meta = resolveOverlayMeta(path);
   if (!meta) return;
+  currentOverlayPath = path;
   const html = meta.customRender
     ? meta.customRender()
     : renderMarkdown(siteContent.pages[meta.key] || '（コンテンツを準備中です）');
@@ -3629,6 +3676,7 @@ function closePageOverlay() {
   if (photoGalleryIsOpen()) return;
   document.getElementById('page-overlay').classList.remove('open');
   document.body.style.overflow = '';
+  currentOverlayPath = null;
 }
 
 async function submitContactForm(e) {
@@ -3693,8 +3741,6 @@ async function submitContactForm(e) {
 // ======================================================
 function initLinkInterception() {
   const scrollTargets  = ['#news', '#events', '#about'];
-  const overlayPaths   = Object.keys(pageOverlayMeta);
-
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href]');
     if (!a) return;
@@ -3708,7 +3754,7 @@ function initLinkInterception() {
       return;
     }
 
-    if (overlayPaths.includes(href)) {
+    if (resolveOverlayMeta(href)) {
       e.preventDefault();
       openPageOverlay(href);
       document.getElementById('mobile-menu').classList.remove('open');
@@ -4577,8 +4623,7 @@ function buildEventCard(ev, i) {
   const dateBlock = formatDateBlock(ev.date);
   const st = computeEventStatus(ev);
   const stLabel = eventStatusLabel(ev, st);
-  const card = document.createElement('a');
-  card.href = `/events/${ev.id}`;
+  const card = document.createElement('div');
   card.className = 'event-card';
   card.style.animationDelay = `${i * 0.1}s`;
 
@@ -4629,10 +4674,6 @@ function buildEventCard(ev, i) {
       ${addrEl}
       <div class="event-link-row">
         ${pdfBtns}
-        <span class="event-detail-link">
-          詳細を見る
-          <span data-lucide="chevron-right" style="width:14px;height:14px"></span>
-        </span>
       </div>
     </div>
   `;
@@ -4757,6 +4798,13 @@ function buildSearchCache() {
   ];
 }
 
+// 検索結果を押したとき。お知らせは本文、大会は大会一覧、クラブはクラブ一覧を開く。
+function openSearchResult(type, id) {
+  if (type === 'news') openPageOverlay('/news/' + id);
+  else if (type === 'event') openPageOverlay('/events-list');
+  else if (type === 'club') openPageOverlay('/clubs');
+}
+
 searchInput.addEventListener('input', () => {
   const q = searchInput.value.trim();
   if (q.length < 2) { searchDropdown.style.display = 'none'; return; }
@@ -4787,7 +4835,7 @@ searchInput.addEventListener('input', () => {
     items.forEach(item => {
       const ic = typeColors[type];
       html += `
-        <div class="search-item" onclick="searchDropdown.style.display='none';searchInput.value='';window.location='/${type}/${item.id||''}'" >
+        <div class="search-item" onclick="searchDropdown.style.display='none';searchInput.value='';openSearchResult('${type}', ${Number(item.id)||0})" >
           <div class="search-item-icon" style="background:${ic.bg}">
             <span data-lucide="${typeIcons[type]}" style="width:14px;height:14px;color:${ic.color}"></span>
           </div>
@@ -5937,6 +5985,18 @@ async function commitBulkImport() {
 // ======================================================
 // 初期化
 // ======================================================
+// 共有されたリンクや再読み込みで /news/262 などに直接来ると、GitHub Pages には
+// そのファイルが無いので 404.html が出る。404.html は ?p=元のパス を付けてここへ戻すので、
+// 住所をトップに戻してから、その画面を開く。
+function openRequestedPage() {
+  const p = new URLSearchParams(location.search).get('p');
+  if (!p) return;
+  history.replaceState(history.state, '', location.pathname);
+  // /events/番号 は以前の大会カードのリンク。今は大会一覧で見てもらう
+  const path = /^\/events?\/\d+$/.test(p) ? '/events-list' : p;
+  if (resolveOverlayMeta(path)) openPageOverlay(path);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   loadAllFromStorage();   // ← LocalStorage からデータを復元（描画より先に実行）
   lucide.createIcons();
@@ -5952,6 +6012,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLinkInterception();
   initPhotoGallery();
   onBulkTypeChange();     // 一括登録タブの項目説明を初期表示
+  openRequestedPage();
 
   // 大会データ・お知らせデータはGoogleスプレッドシートが「正」。取得できたら最新の内容で描画し直す。
   fetchEventsFromServer().then(remoteEvents => {
@@ -5971,6 +6032,8 @@ document.addEventListener('DOMContentLoaded', () => {
     saveNewsToStorage();
     renderNews();
     renderAdminNews();
+    // お知らせの画面を開いている途中で最新データが届いたら描き直す
+    if (currentOverlayPath && currentOverlayPath.startsWith('/news')) openPageOverlay(currentOverlayPath);
   });
   fetchAwayEventsFromServer().then(remoteAway => {
     if (remoteAway === null) return;

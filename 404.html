@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>石川県バウンドテニス協会</title>
+<script>
+  // このサイトはトップページ1枚だけで、/news/262 や /clubs などの画面はトップの中で開く。
+  // その住所を直接開くと（共有されたリンク・再読み込み・新しいタブなど）GitHub Pages には
+  // ファイルが無いのでこのページが出る。トップへ元の住所を渡して、目的の画面を開いてもらう。
+  var p = location.pathname.replace(/\/+$/, '');
+  location.replace('/' + (p ? '?p=' + encodeURIComponent(p) : '') + location.hash);
+</script>
+</head>
+<body>
+<p style="font-family:sans-serif;text-align:center;margin-top:3rem">
+  トップページへ移動しています…<br>
+  <a href="/">移動しない場合はこちら</a>
+</p>
+</body>
+</html>
