@@ -2446,7 +2446,7 @@
       <div id="away-tab" class="admin-section">
         <div class="admin-comment">
           ★他県案内・遠征情報の管理★<br>
-          開催日を過ぎた大会は自動的にホームページから非表示になります。「＋新規作成」から追加してください。
+          開催日を過ぎた大会はトップの「他県案内」から自動的に消えます。要項・申込用紙を登録してあれば、終わった後も「大会一覧」の過去の大会からダウンロードできます。「＋新規作成」から追加してください。
         </div>
         <button class="btn-add" onclick="openAwayForm()">
           <span data-lucide="plus" style="width:14px;height:14px"></span>
@@ -3173,8 +3173,22 @@ function eventsListSection(heading, note, items) {
     + items.map(buildEventsListCard).join('');
 }
 
+// 大会一覧に並べる大会。県内の大会に加え、終わった他県の大会のうち要項・申込用紙が
+// 登録されているものも入れる（他県案内の欄は開催日を過ぎると消えるので、
+// 終わった後も要項をダウンロードできるようにここへ残す）。
+function listedEvents() {
+  const pastAway = awayEventsData
+    .filter(a => a.date && (a.youkou || a.entry) && isEventPast(a))
+    .map(a => ({
+      date: a.date, dateEnd: a.dateEnd, name: a.name,
+      venue: `${a.region || ''}（他県の大会）`,
+      youkou: a.youkou, entry: a.entry, entryLabel: a.entryLabel,
+    }));
+  return [...eventsData, ...pastAway];
+}
+
 function buildEventsListBody() {
-  const asc  = [...eventsData].sort((a, b) => a.date.localeCompare(b.date));
+  const asc  = listedEvents().sort((a, b) => a.date.localeCompare(b.date));
   const done = isEventOver;
 
   // 年度を指定した場合は、その年度の大会だけを新しい順に並べる
@@ -3218,18 +3232,19 @@ function buildEventsListBody() {
 }
 
 function buildEventsListToolbar() {
+  const all = listedEvents();
   const counts = {};
-  eventsData.forEach(ev => {
+  all.forEach(ev => {
     const fy = fiscalYearOf(ev.date);
     counts[fy] = (counts[fy] || 0) + 1;
   });
   const years = Object.keys(counts).map(Number).sort((a, b) => b - a);
-  const upcomingCount = eventsData.filter(ev => !isEventOver(ev)).length;
+  const upcomingCount = all.filter(ev => !isEventOver(ev)).length;
   return `
     <div class="events-list-toolbar">
       <label for="events-list-filter">表示する大会</label>
       <select id="events-list-filter" class="form-select" onchange="setEventsListFilter(this.value)">
-        <option value="all">すべて（${eventsData.length}件）</option>
+        <option value="all">すべて（${all.length}件）</option>
         <option value="upcoming">開催予定・開催中のみ（${upcomingCount}件）</option>
         ${years.length ? `<optgroup label="年度でさかのぼる">
           ${years.map(fy => `<option value="${fy}">${fiscalYearLabel(fy)}（${fiscalYearRange(fy)}）　${counts[fy]}件</option>`).join('')}
@@ -3239,7 +3254,7 @@ function buildEventsListToolbar() {
 }
 
 function renderEventsListOverlay() {
-  if (!eventsData.length) return '<p class="events-list-empty">大会データがありません。</p>';
+  if (!listedEvents().length) return '<p class="events-list-empty">大会データがありません。</p>';
   eventsListFilter = 'all';   // 開くたびに「すべて」に戻す
   return buildEventsListToolbar() + `<div id="events-list-items">${buildEventsListBody()}</div>`;
 }
