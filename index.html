@@ -4057,7 +4057,10 @@ async function pushListToServer(type, items) {
 // 保存結果からトースト文言を組み立てる（権限エラーとネットワークエラーを区別する）
 function syncResultMessage(result, successLabel) {
   if (result.ok) return `${successLabel} ✓`;
-  if (result.error === 'unauthorized') return '⚠ 権限がありません。許可されたGoogleアカウントで再度ログインしてください。';
+  if (result.error === 'unauthorized') {
+    forgetLogin(); // 期限切れのログインを覚えたままだと、次に開いたときもログイン画面が出ないため
+    return '⚠ 権限がありません。許可されたGoogleアカウントで再度ログインしてください。';
+  }
   return '⚠ サーバーへの保存に失敗しました（このブラウザにのみ一時保存されています）';
 }
 
@@ -4892,11 +4895,38 @@ function initGoogleSignIn() {
 
 function handleGoogleCredential(response) {
   googleIdToken = response.credential;
+  rememberLogin(googleIdToken);
   closeLogin();
   openAdmin();
 }
 
+// ログインを覚えておく。Googleのログイン証明は1時間で切れるので、その間だけ
+// 読み込み直しや別のタブでもログインし直さずに管理画面を開けるようにする。
+const LOGIN_STORAGE_KEY = 'ibta_admin_login';
+function rememberLogin(token) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    localStorage.setItem(LOGIN_STORAGE_KEY, JSON.stringify({ token, exp: payload.exp }));
+  } catch (e) { /* 覚えられなくても、毎回ログインすれば使える */ }
+}
+function forgetLogin() {
+  try { localStorage.removeItem(LOGIN_STORAGE_KEY); } catch (e) {}
+}
+// 期限まで1分以上残っているログインがあれば使う
+function restoreLogin() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOGIN_STORAGE_KEY) || 'null');
+    if (saved && saved.exp * 1000 > Date.now() + 60 * 1000) {
+      googleIdToken = saved.token;
+      return true;
+    }
+  } catch (e) {}
+  forgetLogin();
+  return false;
+}
+
 function openAdminLogin() {
+  if (restoreLogin()) { openAdmin(); return; }
   document.getElementById('login-overlay').classList.add('open');
   if (googleSignInReady) {
     const container = document.getElementById('g_id_signin');
