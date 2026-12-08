@@ -3259,6 +3259,12 @@ function renderEventsListOverlay() {
   return buildEventsListToolbar() + `<div id="events-list-items">${buildEventsListBody()}</div>`;
 }
 
+// 資料のリンクがファイル（ドライブのファイルやPDFなど）か、ふつうのページかを見分ける。
+// 日本協会のページなどにリンクしたとき、ボタンが「ダウンロード」だと押した人が戸惑うため。
+function isFileLink(url) {
+  return /drive\.google\.com\/(file|uc)|docs\.google\.com|\.(pdf|docx?|xlsx?|zip)(\?|#|$)/i.test(url || '');
+}
+
 function renderDownloadsOverlay() {
   const items = siteContent.downloadsItems || [];
   if (!items.length) return '<p style="text-align:center;color:#94A3B8;padding:3rem">資料が登録されていません。</p>';
@@ -3274,7 +3280,9 @@ function renderDownloadsOverlay() {
           <p style="font-weight:600;font-size:0.875rem;color:var(--navy);margin:0;flex:1;line-height:1.45">${escapeHtml(item.title)}</p>
           ${item.url
             ? `<a href="${escapeUrl(item.url)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;background:var(--navy);color:#fff;padding:0.45rem 0.75rem;border-radius:0.4rem;font-size:0.8rem;font-weight:600;text-decoration:none">
-                <span data-lucide="download" style="width:13px;height:13px"></span>ダウンロード
+                ${isFileLink(item.url)
+                  ? '<span data-lucide="download" style="width:13px;height:13px"></span>ダウンロード'
+                  : '<span data-lucide="external-link" style="width:13px;height:13px"></span>ページを開く'}
               </a>`
             : `<span style="display:inline-flex;align-items:center;justify-content:center;gap:0.35rem;background:#F1F5F9;color:#94A3B8;padding:0.45rem 0.75rem;border-radius:0.4rem;font-size:0.8rem;font-weight:600">準備中</span>`
           }
