@@ -60,6 +60,11 @@ const REGISTRY = {
   away:   { sheetName: 'away',   columns: AWAY_COLUMNS,   rowToObj: rowToAway_,  objToRow: awayToRow_ },
 };
 
+// constructor など、どのオブジェクトにも元からある名前を type に渡されても通さない。
+function registryFor_(type) {
+  return Object.prototype.hasOwnProperty.call(REGISTRY, type) ? REGISTRY[type] : null;
+}
+
 function getSheet_(cfg) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sheet = ss.getSheetByName(cfg.sheetName);
@@ -154,7 +159,7 @@ function doGet(e) {
     return jsonOutput_(listFolderPhotos_(e && e.parameter && e.parameter.folder));
   }
 
-  const cfg = REGISTRY[type];
+  const cfg = registryFor_(type);
   if (!cfg) return jsonOutput_({ ok: false, error: 'unknown_type' });
 
   const sheet = getSheet_(cfg);
@@ -198,7 +203,7 @@ function doPost(e) {
     return jsonOutput_(result);
   }
 
-  const cfg = REGISTRY[body.type];
+  const cfg = registryFor_(body.type);
   if (!cfg) return jsonOutput_({ ok: false, error: 'unknown_type' });
   if (!Array.isArray(body.items)) {
     return jsonOutput_({ ok: false, error: 'invalid_items' });
