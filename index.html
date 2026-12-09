@@ -47,8 +47,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.js" integrity="sha384-2KC8V5m1aF22zGyul9ENWQfUb3YrXpfC9YULhSt2FR5UsNhlAcpd+FUOzcez51lg" crossorigin="anonymous"></script>
 <script src="https://accounts.google.com/gsi/client" async defer onload="initGoogleSignIn()"></script>
 <style>
   :root {
@@ -3313,7 +3313,7 @@ function renderClubsOverlay() {
   });
 
   const introHtml = intro
-    ? `<p style="font-size:0.9rem;color:#475569;margin:0 0 1.5rem;line-height:1.75">${intro}</p>`
+    ? `<p style="font-size:0.9rem;color:#475569;margin:0 0 1.5rem;line-height:1.75">${nl2br(intro)}</p>`
     : '';
 
   const tableHtml = clubs.length
@@ -4866,7 +4866,7 @@ searchInput.addEventListener('input', () => {
             <span data-lucide="${typeIcons[type]}" style="width:14px;height:14px;color:${ic.color}"></span>
           </div>
           <div>
-            <div class="search-item-title">${item.title.replace(q, `<mark style="background:#FEF9C3;border-radius:2px">${q}</mark>`)}</div>
+            <div class="search-item-title">${escapeHtml(item.title).replace(escapeHtml(q), m => `<mark style="background:#FEF9C3;border-radius:2px">${m}</mark>`)}</div>
             ${item.date ? `<div class="search-item-date">${formatDateShort(item.date)}</div>` : ''}
           </div>
         </div>`;
